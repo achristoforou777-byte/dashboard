@@ -58,6 +58,12 @@ h2{font-size:13px;font-weight:700;letter-spacing:.8px;color:var(--muted);text-tr
 .row{display:flex;align-items:center;gap:14px;padding:13px 22px;border-top:.5px solid var(--line)}
 .row:first-child{border-top:0}
 .row .main{flex:1;min-width:0}
+.click{cursor:pointer}
+.row .main.click:hover .t{color:var(--accent)}
+a.row:hover .t{color:var(--accent)}
+.cal .day{cursor:pointer}
+.cal .ev.click:hover{outline:1.5px solid var(--accent)}
+.stat.bal{background:var(--accent-soft)}
 .row .t{font-size:15.5px;overflow-wrap:anywhere}
 .row .m{color:var(--muted);font-size:13px;margin-top:2px}
 .row .m .late{color:var(--accent);font-weight:600}
