@@ -81,7 +81,8 @@ a.row:hover .t{color:var(--accent)}
 .tabs button.on{background:var(--text);color:var(--bg)}
 
 /* ---------- project cards ---------- */
-.pc{display:block;transition:transform .15s}
+.pc{display:block;transition:transform .15s;border-top:4px solid var(--pc,var(--accent))}
+.pdot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:1px}
 .pc:hover{transform:translateY(-2px)}
 .pc .top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .pc .n{font-size:19px;font-weight:700}

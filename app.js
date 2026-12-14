@@ -14,6 +14,8 @@ const getCode = () => { try { return localStorage.getItem(LS) } catch { return n
 const setCode = c => { try { c ? localStorage.setItem(LS, c) : localStorage.removeItem(LS) } catch {} };
 let db = null, D = { projects: [], tasks: [], tx: [], rec: [], notes: [] };
 const pById = id => D.projects.find(p => p.id === id);
+const pc = id => pById(id)?.color || 'var(--accent)';
+const pdot = id => `<span class="pdot" style="background:${pc(id)}"></span>`;
 const ICON = {
   plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
   trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>',
@@ -124,7 +126,7 @@ function taskRows(ts, showProject = true) {
   return ts.map(t => `<div class="row">
     <button class="check ${t.done ? 'done' : ''}" data-act="toggle" data-id="${t.id}" title="${t.done ? 'Άνοιξε ξανά' : 'Ολοκληρώθηκε'}"></button>
     <div class="main click" data-act="edittask" data-id="${t.id}"><div class="t">${esc(t.title)}${t.priority === 'high' ? '<span class="pill">σημαντικό</span>' : ''}</div>
-      <div class="m">${showProject ? esc(pById(t.project_id)?.name || '') + ' · ' : ''}${dueTxt(t)}</div></div>
+      <div class="m">${showProject ? pdot(t.project_id) + esc(pById(t.project_id)?.name || '') + ' · ' : ''}${dueTxt(t)}</div></div>
     <button class="x" data-act="deltask" data-id="${t.id}" title="Διαγραφή">${ICON.trash}</button></div>`).join('');
 }
 function txRows(tx, showProject = true) {
@@ -133,7 +135,7 @@ function txRows(tx, showProject = true) {
     const sign = t.kind === 'expense' || t.kind === 'payout' ? '−' : '+';
     const who = t.kind === 'expense' && t.paid_by ? ' · πλήρωσε ' + PAID[t.paid_by] : '';
     return `<div class="row"><div class="main click" data-act="edittx" data-id="${t.id}"><div class="t">${esc(t.description || KIND[t.kind])}</div>
-      <div class="m">${fmtDate(t.date)}${showProject ? ' · ' + esc(pById(t.project_id)?.name || '') : ''} · ${KIND[t.kind]}${who}${t.category ? ' · ' + esc(t.category) : ''}</div></div>
+      <div class="m">${fmtDate(t.date)}${showProject ? ' · ' + pdot(t.project_id) + esc(pById(t.project_id)?.name || '') : ''} · ${KIND[t.kind]}${who}${t.category ? ' · ' + esc(t.category) : ''}</div></div>
       <div class="amt ${t.kind !== 'expense' && t.kind !== 'payout' ? 'acc' : ''}">${sign}${eur(+t.amount)}</div>
       <button class="x" data-act="deltx" data-id="${t.id}" title="Διαγραφή">${ICON.trash}</button></div>`;
   }).join('');
@@ -141,7 +143,7 @@ function txRows(tx, showProject = true) {
 function recRows(rec) {
   if (!rec.length) return '<div class="empty">Κανένα πάγιο.</div>';
   return rec.map(r => `<div class="row"><div class="main click" data-act="editrec" data-id="${r.id}"><div class="t">${esc(r.description)}</div>
-    <div class="m">${esc(pById(r.project_id)?.name || '')} · κάθε μήνα στις ${+r.start_date.slice(8, 10)} · επόμενη ${fmtDate(nextPay(r))}</div></div>
+    <div class="m">${pdot(r.project_id)}${esc(pById(r.project_id)?.name || '')} · κάθε μήνα στις ${+r.start_date.slice(8, 10)} · επόμενη ${fmtDate(nextPay(r))}</div></div>
     <div class="amt">${eur(+r.amount)}</div>
     <button class="x" data-act="delrec" data-id="${r.id}" title="Διαγραφή">${ICON.trash}</button></div>`).join('');
 }
@@ -170,7 +172,7 @@ function pageHome() {
       <div><h2>Προς παρακολούθηση</h2>
         <div class="card stat"><div class="l">Ανοιχτά tasks</div><div class="v">${open.length}</div>
           ${late ? `<div style="margin-top:10px"><span class="badge">✕ ${late} καθυστερούν</span></div>` : ''}</div>
-        <h2>Λογαριασμοί με συνεταίρους</h2><div class="card pad0">${D.projects.map(p => ({ p, b: partnerBal(p) })).filter(x => x.b != null).map(x => `<a class="row" href="#/p/${x.p.id}"><div class="main"><div class="t">${balTxt(x.p, x.b)}</div><div class="m">${esc(x.p.name)}</div></div><div class="amt acc">${eur(Math.abs(x.b))}</div></a>`).join('') || '<div class="empty">Κανένας.</div>'}</div>
+        <h2>Λογαριασμοί με συνεταίρους</h2><div class="card pad0">${D.projects.map(p => ({ p, b: partnerBal(p) })).filter(x => x.b != null).map(x => `<a class="row" href="#/p/${x.p.id}"><div class="main"><div class="t">${balTxt(x.p, x.b)}</div><div class="m">${pdot(x.p.id)}${esc(x.p.name)}</div></div><div class="amt acc">${eur(Math.abs(x.b))}</div></a>`).join('') || '<div class="empty">Κανένας.</div>'}</div>
         <h2>Επόμενες πληρωμές</h2><div class="card pad0">${soonPays.length ? soonPays.map(x => `<div class="row"><div class="main"><div class="t">${esc(x.r.description)}</div><div class="m">${fmtDate(x.d, { weekday: 'short', day: 'numeric', month: 'short' })}</div></div><div class="amt">${eur(+x.r.amount)}</div></div>`).join('') : '<div class="empty">Καμία.</div>'}</div>
       </div>
     </div>
@@ -178,7 +180,7 @@ function pageHome() {
 }
 function projCard(p) {
   const m = money(D.tx.filter(t => t.project_id === p.id)), open = D.tasks.filter(t => t.project_id === p.id && !t.done).length;
-  return `<a class="card pc" href="#/p/${p.id}"><div class="top"><span class="n">${esc(p.name)}</span>
+  return `<a class="card pc" href="#/p/${p.id}" style="--pc:${p.color || 'var(--accent)'}"><div class="top"><span class="n">${esc(p.name)}</span>
     <span class="s">${[p.my_share != null ? p.my_share + '%' : '', p.partner ? 'με ' + esc(p.partner) : ''].filter(Boolean).join(' · ')}</span></div>
     <div class="nums"><div>Αποτέλεσμα<b class="acc">${eur(m.result)}</b></div>${(() => { const b = partnerBal(p); return b == null ? `<div>Έβαλα<b>${eur(m.put)}</b></div>` : `<div>${Math.abs(b) < .005 ? 'Πάτσι' : b > 0 ? 'Σου χρωστάει' : 'Χρωστάς'}<b>${eur(Math.abs(b))}</b></div>` })()}<div>Tasks<b>${open}</b></div></div></a>`;
 }
@@ -193,7 +195,7 @@ function pageProject(id) {
   const body = { tasks: () => taskRows(open, false), money: () => txRows(tx, false), rec: () => recRows(rec), notes: () => noteRows(notes), done: () => taskRows(done, false) }[projTab]();
   const addBtn = { tasks: ['addtask', 'Task'], done: ['addtask', 'Task'], money: ['addtx', 'Πληρωμή'], rec: ['addrec', 'Πάγιο'], notes: ['addnote', 'Σημείωση'] }[projTab];
   return `<div class="ph"><div><div class="sub">${[p.my_share != null ? 'Το ποσοστό μου ' + p.my_share + '%' : '', p.partner ? 'με ' + esc(p.partner) : ''].filter(Boolean).join(' · ') || 'Project'}</div>
-      <h1>${esc(p.name)}${p.name.endsWith('.') ? '' : '<span class="d">.</span>'}</h1>${p.description ? `<div class="m" style="color:var(--muted);margin-top:6px;max-width:640px">${esc(p.description)}</div>` : ''}</div>
+      <h1>${esc(p.name)}${p.name.endsWith('.') ? '' : `<span class="d" style="color:${p.color || 'var(--accent)'}">.</span>`}</h1>${p.description ? `<div class="m" style="color:var(--muted);margin-top:6px;max-width:640px">${esc(p.description)}</div>` : ''}</div>
       <div class="acts"><button class="btn primary" data-act="addtask" data-p="${id}">${ICON.plus}Task</button><button class="btn" data-act="addtx" data-p="${id}">${ICON.plus}Πληρωμή</button></div></div>
     <div class="grid g4">
       ${stat('Αποτέλεσμα (το μερίδιό μου)', `<span class="acc">${eur(m.result)}</span>`, `Έσοδα ${eur(m.income)} · κόστος ${eur(m.cost)}`)}
@@ -225,8 +227,8 @@ function pageCalendar() {
   const first = new Date(y, mo, 1), start = new Date(first); start.setDate(1 - ((first.getDay() + 6) % 7));
   const ev = {};
   const add = (d, h) => (ev[d] ??= []).push(h);
-  D.tasks.filter(t => t.due_date).forEach(t => add(t.due_date, `<span class="ev click ${t.done ? 'done' : ''}" data-act="edittask" data-id="${t.id}" title="${esc(t.title)}">${t.due_time ? t.due_time + ' ' : ''}${esc(t.title)}</span>`));
-  activeRec().forEach(r => { for (let i = -1; i <= 1; i++) { const d = nextPay(r, iso(new Date(y, mo + i, 1, 12))); if (d) add(d, `<span class="ev pay click" data-act="editrec" data-id="${r.id}" title="${esc(r.description)}">€ ${esc(r.description)}</span>`) } });
+  D.tasks.filter(t => t.due_date).forEach(t => add(t.due_date, `<span class="ev click ${t.done ? 'done' : ''}" style="border-left:3px solid ${pc(t.project_id)}" data-act="edittask" data-id="${t.id}" title="${esc(t.title)}">${t.due_time ? t.due_time + ' ' : ''}${esc(t.title)}</span>`));
+  activeRec().forEach(r => { for (let i = -1; i <= 1; i++) { const d = nextPay(r, iso(new Date(y, mo + i, 1, 12))); if (d) add(d, `<span class="ev pay click" style="border-left:3px solid ${pc(r.project_id)}" data-act="editrec" data-id="${r.id}" title="${esc(r.description)}">€ ${esc(r.description)}</span>`) } });
   let cells = '';
   for (let i = 0; i < 42; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i); const k = iso(d);
@@ -248,7 +250,7 @@ function route() {
     const r = el.dataset.r || el.getAttribute('href').replace('#/', '');
     el.classList.toggle('on', r === key || (a === 'p' && r === 'projects'));
   });
-  $('navProjects').innerHTML = D.projects.map(p => `<a href="#/p/${p.id}" class="${key === 'p/' + p.id ? 'on' : ''}"><span class="dotp"></span>${esc(p.name)}</a>`).join('');
+  $('navProjects').innerHTML = D.projects.map(p => `<a href="#/p/${p.id}" class="${key === 'p/' + p.id ? 'on' : ''}"><span class="dotp" style="background:${p.color || 'var(--accent)'}"></span>${esc(p.name)}</a>`).join('');
 }
 window.addEventListener('hashchange', () => { projTab = 'tasks'; route(); window.scrollTo(0, 0) });
 
