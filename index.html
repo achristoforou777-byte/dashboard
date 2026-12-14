@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -12,258 +12,49 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="style.css">
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
-<style>
-  :root{
-    --bg:#f2f2f7; --card:#ffffff; --card2:#f2f2f7; --line:rgba(60,60,67,.12);
-    --text:#000000; --muted:#6e6e73; --accent:#2d5a43; --accent-soft:rgba(45,90,67,.10);
-    --red:#d70015; --amber:#b25000; --r:16px;
-  }
-  @media (prefers-color-scheme: dark){
-    :root{
-      --bg:#000000; --card:#1c1c1e; --card2:#2c2c2e; --line:rgba(84,84,88,.45);
-      --text:#ffffff; --muted:#98989f; --accent:#6aa585; --accent-soft:rgba(106,165,133,.16);
-      --red:#ff453a; --amber:#ff9f0a;
-    }
-  }
-  *{box-sizing:border-box;margin:0;padding:0}
-  html,body{background:var(--bg);color:var(--text);font:17px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased}
-  body{padding:calc(env(safe-area-inset-top) + 14px) 16px calc(env(safe-area-inset-bottom) + 32px)}
-  .wrap{max-width:720px;margin:0 auto}
-  header{display:flex;align-items:flex-end;justify-content:space-between;margin:6px 4px 20px}
-  header .sub{color:var(--muted);font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.2px}
-  header h1{font-size:34px;font-weight:700;letter-spacing:.2px;line-height:1.15;margin-top:2px}
-  header img{width:44px;height:44px;border-radius:50%}
-  h2{font-size:22px;font-weight:700;letter-spacing:.1px;margin:30px 4px 10px}
-  .card{background:var(--card);border-radius:var(--r);padding:16px}
-  .hero{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  .stat{background:var(--card);border-radius:var(--r);padding:14px 16px}
-  .stat .l{color:var(--muted);font-size:13px}
-  .stat .v{font-size:22px;font-weight:600;margin-top:4px;letter-spacing:-.2px;font-variant-numeric:tabular-nums}
-  .stat.big{grid-column:1/-1;padding:18px}
-  .stat.big .l{font-size:15px}
-  .stat.big .v{font-size:40px;font-weight:700;letter-spacing:-.6px}
-  .stat .h{color:var(--muted);font-size:13px;margin-top:6px}
-  .pos{color:var(--accent)} .neg{color:var(--red)}
-  .tasks{padding:4px 16px}
-  .tasks .t{display:flex;gap:12px;align-items:flex-start;padding:12px 0;border-top:.5px solid var(--line)}
-  .tasks .t:first-child{border-top:0}
-  .dot{width:9px;height:9px;border-radius:50%;margin-top:7px;flex:none;background:var(--line)}
-  .dot.late{background:var(--red)} .dot.today{background:var(--amber)} .dot.soon{background:var(--accent)}
-  .t .title{font-size:16px}
-  .t .meta{color:var(--muted);font-size:13px;margin-top:2px}
-  .t .meta .late{color:var(--red)}
-  .t .meta .today{color:var(--amber)}
-  .empty{color:var(--muted);text-align:center;padding:12px 0}
-  .projects{display:grid;gap:10px}
-  .proj .top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
-  .proj .name{font-weight:600;font-size:17px}
-  .proj .share{color:var(--muted);font-size:13px;white-space:nowrap}
-  .proj .row{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
-  .proj .row div{font-size:12px;color:var(--muted)}
-  .proj .row b{display:block;color:var(--text);font-size:15px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
-  .proj .row b.pos{color:var(--accent)} .proj .row b.neg{color:var(--red)}
-  .pill{display:inline-block;font-size:11px;font-weight:600;padding:2px 7px;border-radius:99px;background:var(--accent-soft);color:var(--accent);margin-left:6px;vertical-align:2px}
-  .foot{color:var(--muted);font-size:12px;text-align:center;margin-top:28px}
-  /* lock screen */
-  #lock{min-height:80vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:14px}
-  #lock img{width:92px;height:92px;border-radius:22px}
-  #lock h1{font-size:28px;font-weight:700}
-  #lock p{color:var(--muted);max-width:300px;font-size:15px}
-  #lock input{width:270px;font-size:18px;padding:14px 16px;border-radius:12px;border:0;background:var(--card);color:var(--text);text-align:center;letter-spacing:2px;outline:none}
-  #lock input:focus{box-shadow:0 0 0 2px var(--accent)}
-  #lock button{font-size:17px;font-weight:600;padding:14px 0;width:270px;border-radius:12px;border:0;background:var(--text);color:var(--bg);cursor:pointer}
-  #lock .err{color:var(--red);min-height:20px;font-size:14px}
-  .hidden{display:none!important}
-  @media (min-width:640px){
-    .hero{grid-template-columns:repeat(4,1fr)}
-    .stat.big{grid-column:span 2}
-    .projects{grid-template-columns:1fr 1fr}
-  }
-</style>
 </head>
 <body>
-<div class="wrap">
 
-  <section id="lock" class="hidden">
-    <img src="icon.svg" alt="">
-    <h1 id="lockTitle">Uphill</h1>
-    <p id="lockText">Βάλε τον κωδικό σου.</p>
-    <input id="code" type="password" inputmode="text" autocomplete="current-password" placeholder="••••••••">
-    <button id="go">Είσοδος</button>
-    <div class="err" id="err"></div>
-  </section>
+<section id="lock" class="hidden">
+  <img src="icon.svg" alt="">
+  <h1 id="lockTitle">Uphill</h1>
+  <p id="lockText">Βάλε τον κωδικό σου.</p>
+  <input id="code" type="password" autocomplete="current-password" placeholder="••••••••">
+  <button id="go" class="btn primary wide">Είσοδος</button>
+  <div class="err" id="err"></div>
+</section>
 
-  <section id="app" class="hidden">
-    <header>
-      <div>
-        <div class="sub" id="today"></div>
-        <h1>Γεια σου, Ανδρέα</h1>
-      </div>
-      <img src="icon.svg" alt="Uphill">
-    </header>
+<div id="shell" class="hidden">
+  <aside id="side">
+    <a class="brand" href="#/"><img src="icon.svg" alt=""><span>Uphill</span></a>
+    <nav>
+      <a href="#/" data-r="home"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Σήμερα</a>
+      <a href="#/calendar" data-r="calendar"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Ημερολόγιο</a>
+      <a href="#/tasks" data-r="tasks"><svg viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12"/><path d="M3.5 6l1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg>Όλα τα tasks</a>
+      <a href="#/money" data-r="money"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/></svg>Όλες οι κινήσεις</a>
+      <div class="sec">PROJECTS</div>
+      <div id="navProjects"></div>
+    </nav>
+    <button class="btn ghost small" id="lockBtn">Κλείδωμα</button>
+  </aside>
 
-    <div class="hero" id="hero"></div>
+  <main id="main"></main>
 
-    <h2>Ανοιχτά tasks</h2>
-    <div class="card tasks" id="tasks"></div>
-
-    <h2>Projects</h2>
-    <div class="projects" id="projects"></div>
-
-    <div class="foot" id="foot"></div>
-  </section>
-
+  <nav id="tabbar">
+    <a href="#/" data-r="home"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg><span>Σήμερα</span></a>
+    <a href="#/calendar" data-r="calendar"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><span>Ημερολόγιο</span></a>
+    <button id="fab" aria-label="Προσθήκη"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
+    <a href="#/projects" data-r="projects"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/></svg><span>Projects</span></a>
+    <a href="#/money" data-r="money"><svg viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="13" rx="2"/><circle cx="12" cy="12.5" r="2.5"/></svg><span>Κινήσεις</span></a>
+  </nav>
 </div>
-<script>
-(() => {
-  const C = window.CFG, LS = 'pd-code';
-  const $ = id => document.getElementById(id);
-  const eur = n => (n < 0 ? '−' : '') + '€' + Math.abs(n).toLocaleString('el-GR', {minimumFractionDigits: 2, maximumFractionDigits: 2});
-  const sign = n => n > 0.004 ? 'pos' : n < -0.004 ? 'neg' : '';
-  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-  const client = code => supabase.createClient(C.url, C.key, {
-    auth: {persistSession: false, autoRefreshToken: false},
-    global: {headers: code ? {'x-dash-key': code} : {}}
-  });
-  let getCode = () => { try { return localStorage.getItem(LS) } catch { return null } };
-  let setCode = c => { try { c ? localStorage.setItem(LS, c) : localStorage.removeItem(LS) } catch {} };
 
-  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+<div id="sheet" class="hidden"><div class="sheet-box" id="sheetBox"></div></div>
+<div id="toast" class="hidden"></div>
 
-  // ---------- lock / first-run ----------
-  let firstRun = false;
-  async function showLock(msg) {
-    $('app').classList.add('hidden'); $('lock').classList.remove('hidden');
-    const { data: isSet } = await client().rpc('key_is_set');
-    firstRun = isSet === false;
-    $('lockTitle').textContent = firstRun ? 'Φτιάξε τον κωδικό σου' : 'Uphill';
-    $('lockText').textContent = firstRun
-      ? 'Πρώτη φορά εδώ. Διάλεξε κωδικό (τουλάχιστον 8 χαρακτήρες). Θα τον βάζεις μία φορά σε κάθε συσκευή.'
-      : 'Βάλε τον κωδικό σου.';
-    $('go').textContent = firstRun ? 'Αποθήκευση' : 'Είσοδος';
-    $('err').textContent = msg || '';
-    $('code').focus();
-  }
-  async function tryCode(code) {
-    const { data, error } = await client(code).rpc('has_key');
-    return !error && data === true;
-  }
-  $('go').onclick = async () => {
-    const code = $('code').value.trim();
-    $('err').textContent = '';
-    if (firstRun) {
-      if (code.length < 8) { $('err').textContent = 'Τουλάχιστον 8 χαρακτήρες.'; return; }
-      const { data, error } = await client().rpc('setup_key', { code });
-      if (error || data !== true) { $('err').textContent = 'Δεν αποθηκεύτηκε. Δοκίμασε ξανά.'; return; }
-    }
-    if (await tryCode(code)) { setCode(code); start(code); }
-    else $('err').textContent = 'Λάθος κωδικός.';
-  };
-  $('code').addEventListener('keydown', e => { if (e.key === 'Enter') $('go').click(); });
-
-  // ---------- data ----------
-  async function load(db) {
-    const [p, t, x, r] = await Promise.all([
-      db.from('projects').select('*').order('sort'),
-      db.from('tasks').select('*').eq('done', false).order('due_date', {nullsFirst: false}),
-      db.from('transactions').select('*'),
-      db.from('recurring').select('*')
-    ]);
-    for (const q of [p, t, x, r]) if (q.error) throw q.error;
-    return { projects: p.data, tasks: t.data, tx: x.data, rec: r.data };
-  }
-
-  // Money rules (per project and in total):
-  //  - "Έβαλα": expenses I paid myself
-  //  - "Πήρα πίσω": partner settlements to me + refunds to me
-  //  - "Κόστος που μου αναλογεί": every expense x my share %
-  //  - "Έσοδα (μερίδιό μου)": every income x my share %
-  //  - "Αποτέλεσμα": my income share - my cost share
-  function money(tx) {
-    const m = { put: 0, back: 0, cost: 0, income: 0 };
-    for (const t of tx) {
-      const a = Number(t.amount) || 0, sh = (t.my_share ?? 100) / 100;
-      if (t.kind === 'expense') { if (t.paid_by === 'me') m.put += a; m.cost += a * sh; }
-      else if (t.kind === 'income') m.income += a * sh;
-      else if (t.kind === 'settle' || t.kind === 'return') m.back += a;
-    }
-    m.net = m.put - m.back; m.result = m.income - m.cost;
-    return m;
-  }
-  const monthly = rec => rec.filter(r => !r.end_date || r.end_date >= todayISO())
-    .reduce((s, r) => s + Number(r.amount) * ((r.my_share ?? 100) / 100), 0);
-  const todayISO = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10) };
-
-  function dueInfo(t) {
-    if (!t.due_date) return { cls: '', txt: 'Χωρίς ημερομηνία' };
-    const today = new Date(todayISO()), due = new Date(t.due_date);
-    const days = Math.round((due - today) / 864e5);
-    const when = due.toLocaleDateString('el-GR', { weekday: 'short', day: 'numeric', month: 'short' }) + (t.due_time ? ' · ' + t.due_time : '');
-    if (days < 0) return { cls: 'late', txt: `Καθυστερεί ${-days} ${-days === 1 ? 'μέρα' : 'μέρες'} · ${when}` };
-    if (days === 0) return { cls: 'today', txt: 'Σήμερα' + (t.due_time ? ' · ' + t.due_time : '') };
-    if (days <= 7) return { cls: 'soon', txt: when };
-    return { cls: '', txt: when };
-  }
-
-  function render(d) {
-    const pname = Object.fromEntries(d.projects.map(p => [p.id, p.name]));
-    const all = money(d.tx), mon = monthly(d.rec);
-
-    $('today').textContent = new Date().toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' });
-
-    $('hero').innerHTML = `
-      <div class="stat big"><div class="l">Αποτέλεσμα όλων (το μερίδιό μου)</div>
-        <div class="v ${sign(all.result)}">${eur(all.result)}</div>
-        <div class="h">Έσοδα ${eur(all.income)} − κόστος ${eur(all.cost)}</div></div>
-      <div class="stat"><div class="l">Έβαλα από την τσέπη μου</div><div class="v">${eur(all.put)}</div></div>
-      <div class="stat"><div class="l">Πήρα πίσω</div><div class="v">${eur(all.back)}</div></div>
-      <div class="stat"><div class="l">Καθαρά έξω</div><div class="v">${eur(all.net)}</div></div>
-      <div class="stat"><div class="l">Πάγια / μήνα (μερίδιό μου)</div><div class="v">${eur(mon)}</div></div>`;
-
-    const tasks = d.tasks.slice().sort((a, b) => (a.due_date || '9999') .localeCompare(b.due_date || '9999') || (a.due_time || '').localeCompare(b.due_time || ''));
-    $('tasks').innerHTML = tasks.length ? tasks.map(t => {
-      const i = dueInfo(t);
-      return `<div class="t"><span class="dot ${i.cls}"></span><div>
-        <div class="title">${esc(t.title)}${t.priority === 'high' ? '<span class="pill">σημαντικό</span>' : ''}</div>
-        <div class="meta">${esc(pname[t.project_id] || '')} · <span class="${i.cls}">${esc(i.txt)}</span></div></div></div>`;
-    }).join('') : '<div class="empty">Κανένα ανοιχτό task 🎉</div>';
-
-    $('projects').innerHTML = d.projects.map(p => {
-      const m = money(d.tx.filter(t => t.project_id === p.id));
-      const open = d.tasks.filter(t => t.project_id === p.id).length;
-      return `<div class="card proj">
-        <div class="top"><span class="name">${esc(p.name)}</span>
-          <span class="share">${[p.my_share != null ? p.my_share + '%' : '', p.partner ? 'με ' + esc(p.partner) : ''].filter(Boolean).join(' · ')}</span></div>
-        <div class="row">
-          <div>Αποτέλεσμα<b class="${sign(m.result)}">${eur(m.result)}</b></div>
-          <div>Έβαλα<b>${eur(m.put)}</b></div>
-          <div>Πήρα πίσω<b>${eur(m.back)}</b></div>
-          <div>Tasks<b>${open}</b></div>
-        </div></div>`;
-    }).join('');
-
-    $('foot').textContent = 'Ενημερώθηκε ' + new Date().toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' });
-  }
-
-  async function start(code) {
-    try {
-      const d = await load(client(code));
-      $('lock').classList.add('hidden'); $('app').classList.remove('hidden');
-      render(d);
-    } catch (e) {
-      showLock('Δεν μπόρεσα να φορτώσω τα στοιχεία. Βάλε ξανά τον κωδικό.');
-    }
-  }
-
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && getCode()) start(getCode()) });
-
-  (async () => {
-    const code = getCode();
-    if (code && await tryCode(code)) start(code); else { setCode(null); showLock(); }
-  })();
-})();
-</script>
+<script src="app.js"></script>
 </body>
 </html>

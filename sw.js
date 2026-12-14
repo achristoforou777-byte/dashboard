@@ -1,7 +1,7 @@
 // Service worker: lets the app install to the home screen and open fast.
 // Push notifications are added in a later step.
-const CACHE = 'uphill-v2';
-const SHELL = ['./', './index.html', './config.js', './manifest.webmanifest', './icon.svg', './icon-192.png'];
+const CACHE = 'uphill-v3';
+const SHELL = ['./', './index.html', './style.css', './app.js', './config.js', './manifest.webmanifest', './icon.svg', './icon-192.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
