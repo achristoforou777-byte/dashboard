@@ -12,7 +12,7 @@ const client = code => supabase.createClient(C.url, C.key, {
 });
 const getCode = () => { try { return localStorage.getItem(LS) } catch { return null } };
 const setCode = c => { try { c ? localStorage.setItem(LS, c) : localStorage.removeItem(LS) } catch {} };
-let db = null, D = { projects: [], tasks: [], tx: [], rec: [], notes: [] };
+let db = null, D = { projects: [], tasks: [], tx: [], rec: [], notes: [], rem: [] };
 const pById = id => D.projects.find(p => p.id === id);
 const pc = id => pById(id)?.color || 'var(--accent)';
 const pdot = id => `<span class="pdot" style="background:${pc(id)}"></span>`;
@@ -60,10 +60,11 @@ async function load() {
     db.from('tasks').select('*'),
     db.from('transactions').select('*').order('date', { ascending: false }),
     db.from('recurring').select('*'),
-    db.from('notes').select('*').order('date', { ascending: false })
+    db.from('notes').select('*').order('date', { ascending: false }),
+    db.from('reminders').select('*').order('remind_at')
   ]);
   for (const q of r) if (q.error) throw q.error;
-  [D.projects, D.tasks, D.tx, D.rec, D.notes] = r.map(q => q.data);
+  [D.projects, D.tasks, D.tx, D.rec, D.notes, D.rem] = r.map(q => q.data);
 }
 async function mutate(p, okMsg) {
   const { error } = await p;
@@ -152,6 +153,13 @@ function noteRows(ns) {
   return ns.map(n => `<div class="row"><div class="main click" data-act="editnote" data-id="${n.id}"><div class="t">${esc(n.text)}</div><div class="m">${fmtDate(n.date)}</div></div>
     <button class="x" data-act="delnote" data-id="${n.id}" title="Διαγραφή">${ICON.trash}</button></div>`).join('');
 }
+const fmtDT = s => new Date(s).toLocaleString('el-GR', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+function remRows(rs) {
+  if (!rs.length) return '<div class="empty">Καμία υπενθύμιση. Γράψε στο chat «θύμισέ μου…».</div>';
+  return rs.map(r => `<div class="row"><div class="main"><div class="t">⏰ ${esc(r.text)}</div><div class="m">${r.project_id ? pdot(r.project_id) + esc(pById(r.project_id)?.name || '') + ' · ' : ''}${fmtDT(r.remind_at)}</div></div>
+    <button class="x" data-act="delrem" data-id="${r.id}" title="Διαγραφή">${ICON.trash}</button></div>`).join('');
+}
+const upcomingRem = () => D.rem.filter(r => !r.sent_at);
 const stat = (l, v, h = '', cls = '') => `<div class="card stat ${cls}"><div class="l">${l}</div><div class="v">${v}</div>${h ? `<div class="h">${h}</div>` : ''}</div>`;
 
 /* ================= pages ================= */
@@ -162,6 +170,7 @@ function pageHome() {
   return `<div class="ph"><div><div class="sub">${new Date().toLocaleDateString('el-GR', { weekday: 'long', day: 'numeric', month: 'long' })}</div>
       <h1>Σήμερα<span class="d">.</span></h1></div>
       <div class="acts"><button class="btn primary" data-act="addtask">${ICON.plus}Task</button><button class="btn" data-act="addtx">${ICON.plus}Πληρωμή</button></div></div>
+    ${pushOn() ? '' : `<div class="card pushcard"><div><b>🔔 Ενεργοποίησε τις ειδοποιήσεις</b><div class="m">Για tasks με ώρα, υπενθυμίσεις και πρωινή σύνοψη στις 08:00.</div></div><button class="btn acc" data-act="push">Ενεργοποίηση</button></div>`}
     <div class="grid g4">
       ${stat('Αποτέλεσμα όλων (το μερίδιό μου)', `<span class="acc">${eur(all.result)}</span>`, `Έσοδα ${eur(all.income)} · κόστος ${eur(all.cost)}`, 'hero')}
       ${stat('Έβαλα από την τσέπη μου', eur(all.put), `Πήρα πίσω ${eur(all.back)}`)}
@@ -173,6 +182,7 @@ function pageHome() {
         <div class="card stat"><div class="l">Ανοιχτά tasks</div><div class="v">${open.length}</div>
           ${late ? `<div style="margin-top:10px"><span class="badge">✕ ${late} καθυστερούν</span></div>` : ''}</div>
         <h2>Λογαριασμοί με συνεταίρους</h2><div class="card pad0">${D.projects.map(p => ({ p, b: partnerBal(p) })).filter(x => x.b != null).map(x => `<a class="row" href="#/p/${x.p.id}"><div class="main"><div class="t">${balTxt(x.p, x.b)}</div><div class="m">${pdot(x.p.id)}${esc(x.p.name)}</div></div><div class="amt acc">${eur(Math.abs(x.b))}</div></a>`).join('') || '<div class="empty">Κανένας.</div>'}</div>
+        <h2>Υπενθυμίσεις</h2><div class="card pad0">${remRows(upcomingRem().slice(0, 5))}</div>
         <h2>Επόμενες πληρωμές</h2><div class="card pad0">${soonPays.length ? soonPays.map(x => `<div class="row"><div class="main"><div class="t">${esc(x.r.description)}</div><div class="m">${fmtDate(x.d, { weekday: 'short', day: 'numeric', month: 'short' })}</div></div><div class="amt">${eur(+x.r.amount)}</div></div>`).join('') : '<div class="empty">Καμία.</div>'}</div>
       </div>
     </div>
@@ -218,8 +228,18 @@ function pageMoney() {
     <h2>Μηνιαία πάγια</h2><div class="card pad0">${recRows(activeRec())}</div>
     <h2>Όλες οι κινήσεις</h2><div class="card pad0">${txRows(D.tx)}</div>`;
 }
+function pageReminders() {
+  return `<div class="ph"><div><h1>Υπενθυμίσεις<span class="d">.</span></h1></div><div class="acts"><a class="btn primary" href="#/chat">Νέα από το chat</a></div></div>
+    <h2>Επόμενες</h2><div class="card pad0">${remRows(upcomingRem())}</div>
+    <h2>Στάλθηκαν</h2><div class="card pad0">${remRows(D.rem.filter(r => r.sent_at).reverse().slice(0, 20))}</div>`;
+}
 function pageProjects() {
-  return `<div class="ph"><div><h1>Projects<span class="d">.</span></h1></div></div><div class="grid g3">${D.projects.map(projCard).join('')}</div>`;
+  return `<div class="ph"><div><h1>Projects<span class="d">.</span></h1></div></div><div class="grid g3">${D.projects.map(projCard).join('')}</div>
+    <h2>Περισσότερα</h2><div class="card pad0">
+      <a class="row" href="#/money"><div class="main"><div class="t">Όλες οι κινήσεις</div></div>›</a>
+      <a class="row" href="#/tasks"><div class="main"><div class="t">Όλα τα tasks</div></div>›</a>
+      <a class="row" href="#/reminders"><div class="main"><div class="t">Υπενθυμίσεις</div></div>›</a>
+      <a class="row" href="#/calendar"><div class="main"><div class="t">Ημερολόγιο</div></div>›</a></div>`;
 }
 let calMonth = new Date(); calMonth.setDate(1);
 function pageCalendar() {
@@ -229,6 +249,7 @@ function pageCalendar() {
   const add = (d, h) => (ev[d] ??= []).push(h);
   D.tasks.filter(t => t.due_date).forEach(t => add(t.due_date, `<span class="ev click ${t.done ? 'done' : ''}" style="border-left:3px solid ${pc(t.project_id)}" data-act="edittask" data-id="${t.id}" title="${esc(t.title)}">${t.due_time ? t.due_time + ' ' : ''}${esc(t.title)}</span>`));
   activeRec().forEach(r => { for (let i = -1; i <= 1; i++) { const d = nextPay(r, iso(new Date(y, mo + i, 1, 12))); if (d) add(d, `<span class="ev pay click" style="border-left:3px solid ${pc(r.project_id)}" data-act="editrec" data-id="${r.id}" title="${esc(r.description)}">€ ${esc(r.description)}</span>`) } });
+  D.rem.forEach(r => { const k = iso(new Date(r.remind_at)); add(k, `<span class="ev ${r.sent_at ? 'done' : ''}" title="${esc(r.text)}">⏰ ${new Date(r.remind_at).toLocaleTimeString('el-GR', { hour: '2-digit', minute: '2-digit' })} ${esc(r.text)}</span>`) });
   let cells = '';
   for (let i = 0; i < 42; i++) {
     const d = new Date(start); d.setDate(start.getDate() + i); const k = iso(d);
@@ -239,17 +260,111 @@ function pageCalendar() {
     <div class="cal">${['Δευ', 'Τρι', 'Τετ', 'Πεμ', 'Παρ', 'Σαβ', 'Κυρ'].map(d => `<div class="dn">${d}</div>`).join('')}${cells}</div>`;
 }
 
+/* ================= chat ================= */
+const CH = 'uphill-chat';
+let chat = (() => { try { return JSON.parse(localStorage.getItem(CH)) || [] } catch { return [] } })();
+const saveChat = () => { try { localStorage.setItem(CH, JSON.stringify(chat.slice(-60))) } catch {} };
+let chatBusy = false;
+const ACT_LABEL = { task: 'Task', tx: 'Κίνηση', rec: 'Πάγιο', note: 'Σημείωση', reminder: 'Υπενθύμιση', complete_task: 'Ολοκλήρωση task' };
+function actSummary(x) {
+  const p = x.project_id ? pdot(x.project_id) + esc(pById(x.project_id)?.name || '') : '';
+  switch (x.type) {
+    case 'task': return `<b>${esc(x.title)}</b><div class="m">${p}${x.due_date ? ' · ' + fmtDate(x.due_date, { weekday: 'short', day: 'numeric', month: 'short' }) : ''}${x.due_time ? ' · ' + esc(x.due_time) : ''}${x.priority === 'high' ? ' · σημαντικό' : ''}</div>`;
+    case 'tx': return `<b>${esc(x.description || KIND[x.kind] || '')} · ${eur(+x.amount || 0)}</b><div class="m">${p} · ${KIND[x.kind] || ''}${x.kind === 'expense' ? ' · πλήρωσε ' + (PAID[x.paid_by || 'me']) : ''}${x.category ? ' · ' + esc(x.category) : ''} · ${fmtDate(x.date || today())}</div>`;
+    case 'rec': return `<b>${esc(x.description)} · ${eur(+x.amount || 0)}/μήνα</b><div class="m">${p} · από ${fmtDate(x.start_date || today())}</div>`;
+    case 'note': return `<b>${esc(x.text)}</b><div class="m">${p}</div>`;
+    case 'reminder': return `<b>⏰ ${esc(x.text)}</b><div class="m">${p ? p + ' · ' : ''}${x.remind_at ? fmtDT(x.remind_at) : ''}</div>`;
+    case 'complete_task': { const t = D.tasks.find(y => y.id === x.task_id); return `<b>✓ ${esc(t?.title || 'task')}</b><div class="m">σημειώνεται ως ολοκληρωμένο</div>` }
+  }
+  return '';
+}
+async function applyAction(x) {
+  const pid = x.project_id;
+  const share = x.my_share ?? pById(pid)?.my_share ?? null;
+  switch (x.type) {
+    case 'task': return db.from('tasks').insert({ project_id: pid, title: x.title, due_date: x.due_date || null, due_time: x.due_time || null, priority: x.priority || 'normal' });
+    case 'tx': return db.from('transactions').insert({ project_id: pid, kind: x.kind || 'expense', paid_by: (x.kind || 'expense') === 'expense' ? (x.paid_by || 'me') : (x.kind === 'income' ? 'company' : null), amount: +x.amount, date: x.date || today(), description: x.description || '', category: x.category || '', my_share: ['expense', 'income'].includes(x.kind || 'expense') ? share : null });
+    case 'rec': return db.from('recurring').insert({ project_id: pid, description: x.description, amount: +x.amount, start_date: x.start_date || today(), paid_by: x.paid_by || 'me', my_share: share });
+    case 'note': return db.from('notes').insert({ project_id: pid, text: x.text });
+    case 'reminder': return db.from('reminders').insert({ project_id: pid || null, text: x.text, remind_at: new Date(x.remind_at).toISOString() });
+    case 'complete_task': return db.from('tasks').update({ done: true, done_at: new Date().toISOString() }).eq('id', x.task_id);
+  }
+}
+function pageChat() {
+  const msgs = chat.map((m, i) => {
+    if (m.role === 'user') return `<div class="msg me">${esc(m.text)}</div>`;
+    const acts = (m.actions || []).map((x, j) => `<div class="act ${x.state || ''}"><div class="atype">${ACT_LABEL[x.type] || ''}</div><div class="abody">${actSummary(x)}</div>
+      ${x.state === 'done' ? '<div class="astate">✓ Καταχωρήθηκε</div>' : x.state === 'skip' ? '<div class="astate">Ακυρώθηκε</div>' :
+        `<div class="abtn"><button class="btn small acc" data-act="chatok" data-i="${i}" data-j="${j}">ΟΚ</button><button class="btn small" data-act="chatno" data-i="${i}" data-j="${j}">Όχι</button></div>`}</div>`).join('');
+    const pending = (m.actions || []).filter(x => !x.state).length;
+    return `<div class="msg bot"><img src="icon.svg" alt=""><div><div class="bubble">${esc(m.text)}</div>${acts}${pending > 1 ? `<button class="btn small acc" style="margin-top:8px" data-act="chatall" data-i="${i}">Όλα ΟΚ (${pending})</button>` : ''}</div></div>`;
+  }).join('');
+  return `<div class="ph"><div><div class="sub">Ο βοηθός σου</div><h1>Uphill chat<span class="d">.</span></h1></div>
+      <div class="acts">${chat.length ? '<button class="btn small" data-act="chatclear">Καθαρισμός</button>' : ''}</div></div>
+    <div class="chat"><div class="msgs" id="msgs">${msgs || `<div class="msg bot"><img src="icon.svg" alt=""><div><div class="bubble">Γεια σου Ανδρέα! Γράψε μου τι έγινε ή τι θέλεις να θυμηθείς, π.χ.<br>• «πλήρωσα 40€ υλικά για No Street»<br>• «την Πέμπτη στις 10 να πάρω τη BonArea»<br>• «θύμισέ μου αύριο στις 9 να πληρώσω τη ΔΕΗ»<br>• «ο Σωτήρης μου έδωσε 100€»<br>Θα σου δείξω τι κατάλαβα και πατάς ΟΚ.</div></div></div>`}
+      ${chatBusy ? '<div class="msg bot"><img src="icon.svg" alt=""><div><div class="bubble typing"><span></span><span></span><span></span></div></div></div>' : ''}</div>
+    <form class="composer" id="chatForm"><textarea id="chatIn" rows="1" placeholder="Γράψε στον Uphill…"></textarea><button class="btn primary" ${chatBusy ? 'disabled' : ''}>Στείλε</button></form></div>`;
+}
+async function sendChat(text) {
+  chat.push({ role: 'user', text }); chatBusy = true; saveChat(); route();
+  let reply = { reply: 'Κάτι πήγε στραβά. Δοκίμασε ξανά.', actions: [] };
+  try {
+    const r = await fetch(C.url + '/functions/v1/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.key, 'x-dash-key': getCode() },
+      body: JSON.stringify({ messages: chat.slice(-12).map(m => ({ role: m.role, text: m.text + (m.actions?.length ? ' [' + m.actions.map(x => (x.state === 'done' ? 'καταχωρήθηκε: ' : x.state === 'skip' ? 'ακυρώθηκε: ' : 'προτάθηκε: ') + (x.title || x.description || x.text || x.type)).join('; ') + ']' : '') })) }) });
+    reply = await r.json();
+  } catch {}
+  chat.push({ role: 'assistant', text: reply.reply || '', actions: (reply.actions || []).map(x => ({ ...x })) });
+  chatBusy = false; saveChat(); route();
+}
+async function chatConfirm(i, j) {
+  const x = chat[i].actions[j]; if (x.state) return;
+  const { error } = await applyAction(x) || {};
+  if (error) { toast('Δεν καταχωρήθηκε: ' + error.message); return }
+  x.state = 'done'; saveChat(); await load(); route();
+}
+function afterChatRender() {
+  const f = $('chatForm'); if (!f) return;
+  const inp = $('chatIn'), box = $('msgs');
+  box.scrollTop = box.scrollHeight;
+  inp.addEventListener('input', () => { inp.style.height = 'auto'; inp.style.height = Math.min(inp.scrollHeight, 140) + 'px' });
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); f.requestSubmit() } });
+  f.onsubmit = e => { e.preventDefault(); const t = inp.value.trim(); if (!t || chatBusy) return; sendChat(t) };
+  if (!chatBusy && window.innerWidth > 820) inp.focus();
+}
+
+/* ================= notifications ================= */
+const b64u = s => { const p = '='.repeat((4 - s.length % 4) % 4); const raw = atob((s + p).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...raw].map(c => c.charCodeAt(0))) };
+async function enablePush() {
+  if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+    return toast(/iphone|ipad/i.test(navigator.userAgent) ? 'Στο iPhone: πρόσθεσε πρώτα το Uphill στην αρχική οθόνη και άνοιξέ το από εκεί.' : 'Αυτός ο browser δεν υποστηρίζει ειδοποιήσεις.');
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== 'granted') return toast('Δεν δόθηκε άδεια για ειδοποιήσεις.');
+  const reg = await navigator.serviceWorker.ready;
+  const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(C.vapid) });
+  const j = sub.toJSON();
+  const { error } = await db.from('push_subs').upsert({ endpoint: j.endpoint, p256dh: j.keys.p256dh, auth: j.keys.auth });
+  if (error) return toast('Σφάλμα: ' + error.message);
+  try { localStorage.setItem('uphill-push', '1') } catch {}
+  const r = await fetch(C.url + '/functions/v1/push', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: C.key, 'x-dash-key': getCode() }, body: '{}' }).then(r => r.json()).catch(() => ({}));
+  toast(r.sent ? 'Ειδοποιήσεις ενεργές ✓' : 'Ενεργοποιήθηκαν. Αν δεν ήρθε δοκιμαστική ειδοποίηση, πες μου.');
+  route();
+}
+const pushOn = () => { try { return localStorage.getItem('uphill-push') === '1' && Notification.permission === 'granted' } catch { return false } };
+
 /* ================= router ================= */
 function route() {
   const h = location.hash.replace(/^#\/?/, '');
   const [a, b] = h.split('/');
-  const map = { '': pageHome, calendar: pageCalendar, tasks: pageTasks, money: pageMoney, projects: pageProjects };
+  const map = { '': pageHome, calendar: pageCalendar, tasks: pageTasks, money: pageMoney, projects: pageProjects, chat: pageChat, reminders: pageReminders };
   $('main').innerHTML = a === 'p' ? pageProject(b) : (map[a] || pageHome)();
   const key = a === 'p' ? 'p/' + b : (a || 'home');
   document.querySelectorAll('#side nav a, #tabbar a').forEach(el => {
     const r = el.dataset.r || el.getAttribute('href').replace('#/', '');
     el.classList.toggle('on', r === key || (a === 'p' && r === 'projects'));
   });
+  $('pushBtn').textContent = pushOn() ? '🔔 Ειδοποιήσεις ενεργές' : '🔔 Ενεργοποίηση ειδοποιήσεων';
+  if (a === 'chat') afterChatRender();
   $('navProjects').innerHTML = D.projects.map(p => `<a href="#/p/${p.id}" class="${key === 'p/' + p.id ? 'on' : ''}"><span class="dotp" style="background:${p.color || 'var(--accent)'}"></span>${esc(p.name)}</a>`).join('');
 }
 window.addEventListener('hashchange', () => { projTab = 'tasks'; route(); window.scrollTo(0, 0) });
@@ -295,6 +410,7 @@ function formTx(pid, t, preset) {
   openSheet(`<h3>${t ? 'Επεξεργασία κίνησης' : (preset ? 'Εξόφληση' : 'Νέα πληρωμή')}</h3>${projSelect(p0?.id)}
     <div class="f"><label>Τι είναι</label>${seg('kind', [['expense', 'Έξοδο'], ['income', 'Έσοδο'], ['settle', 'Μου έδωσε'], ['payout', 'Του έδωσα']], kind)}</div>
     <div class="f" id="paidWrap"><label>Ποιος πλήρωσε</label>${seg('paid_by', [['me', 'Εγώ'], ['company', 'Εταιρεία'], ['partner', 'Συνέταιρος']], v.paid_by || 'me')}</div>
+    ${t || preset ? '' : `<div class="f" id="repWrap"><label>Επανάληψη</label>${seg('repeat', [['once', 'Μία φορά'], ['monthly', 'Κάθε μήνα']], 'once')}<div class="hint" id="repHint"></div></div>`}
     <div class="f2"><div class="f"><label>Ποσό (€)</label><input name="amount" type="number" step="0.01" min="0" inputmode="decimal" required value="${v.amount ?? ''}"></div>
     <div class="f"><label>Ημερομηνία</label><input type="date" name="date" value="${v.date || today()}"></div></div>
     <div class="f"><label>Περιγραφή</label><input name="description" placeholder="π.χ. Υλικά Pack4U" value="${esc(v.description || '')}"></div>
@@ -302,11 +418,24 @@ function formTx(pid, t, preset) {
     <div class="f"><label>Το ποσοστό μου %</label><input name="my_share" type="number" min="0" max="100" value="${v.my_share ?? p0?.my_share ?? 100}"></div></div>`,
     f => {
       const row = { project_id: f.project_id, kind: f.kind, paid_by: f.kind === 'expense' ? f.paid_by : (f.kind === 'income' ? 'company' : null), amount: +f.amount, date: f.date, description: f.description.trim(), category: (f.category || '').trim(), my_share: f.my_share === '' || f.my_share == null ? null : +f.my_share };
+      if (!t && f.repeat === 'monthly' && f.kind === 'expense') return saveMonthly(row);
       return t ? mutate(db.from('transactions').update(row).eq('id', t.id), 'Αποθηκεύτηκε') : mutate(db.from('transactions').insert(row), 'Καταχωρήθηκε');
     }, delBtn('deltx', t?.id));
   const k = $('sheetBox').querySelector('[data-name=kind]');
-  const sync = () => { $('paidWrap').classList.toggle('hidden', k.dataset.v !== 'expense'); $('shareWrap').classList.toggle('hidden', !['expense', 'income'].includes(k.dataset.v)) };
-  k.addEventListener('change', sync); sync();
+  const rp = $('sheetBox').querySelector('[data-name=repeat]'), dt = $('sheetBox').querySelector('[name=date]');
+  const sync = () => {
+    $('paidWrap').classList.toggle('hidden', k.dataset.v !== 'expense'); $('shareWrap').classList.toggle('hidden', !['expense', 'income'].includes(k.dataset.v));
+    if (rp) { $('repWrap').classList.toggle('hidden', k.dataset.v !== 'expense');
+      $('repHint').textContent = rp.dataset.v === 'monthly' && dt.value ? `Θα περνάει μόνο του κάθε ${+dt.value.slice(8, 10)} του μήνα, και θα σε ειδοποιώ μία μέρα πριν.` : '' }
+  };
+  k.addEventListener('change', sync); rp?.addEventListener('change', sync); dt.addEventListener('input', sync); sync();
+}
+// monthly payment: create the recurring item, and record this month's payment now if its date has come
+async function saveMonthly(row) {
+  const { data: r, error } = await db.from('recurring').insert({ project_id: row.project_id, description: row.description || 'Μηνιαία πληρωμή', amount: row.amount, category: row.category, paid_by: row.paid_by, my_share: row.my_share, start_date: row.date }).select().single();
+  if (error) { toast('Κάτι πήγε στραβά: ' + error.message); return false }
+  if (row.date <= today()) return mutate(db.from('transactions').insert({ ...row, description: row.description || 'Μηνιαία πληρωμή', recurring_id: r.id }), 'Καταχωρήθηκε · κάθε μήνα');
+  await load(); route(); toast('Μηνιαία πληρωμή από ' + fmtDate(row.date)); return true;
 }
 function formRec(pid, r) {
   const p0 = pById(r ? r.project_id : pid);
@@ -334,6 +463,7 @@ function chooser() {
   $('sheet').classList.remove('hidden'); $('sc2').onclick = closeSheet;
 }
 $('fab').onclick = chooser;
+$('pushBtn').onclick = () => enablePush().catch(e => toast('Σφάλμα: ' + e.message));
 
 /* ================= actions ================= */
 document.addEventListener('click', async e => {
@@ -352,6 +482,12 @@ document.addEventListener('click', async e => {
     case 'dayadd': if (e.target.closest('.ev')) return; formTask.date = b.dataset.d; return formTask(curProject());
     case 'settle': { const p = pById(pid), bal = partnerBal(p); return formTx(pid, null, { kind: bal > 0 ? 'settle' : 'payout', amount: Math.abs(bal).toFixed(2), description: bal > 0 ? `Εξόφληση από ${p.partner}` : `Εξόφληση σε ${p.partner}` }) }
     case 'tab': projTab = b.dataset.k; return route();
+    case 'push': return enablePush().catch(err => toast('Σφάλμα: ' + err.message));
+    case 'chatok': return chatConfirm(+b.dataset.i, +b.dataset.j);
+    case 'chatno': chat[+b.dataset.i].actions[+b.dataset.j].state = 'skip'; saveChat(); return route();
+    case 'chatall': { const i = +b.dataset.i; for (let j = 0; j < chat[i].actions.length; j++) if (!chat[i].actions[j].state) await chatConfirm(i, j); return }
+    case 'chatclear': if (confirm('Να καθαρίσει η συζήτηση; (οι καταχωρήσεις μένουν)')) { chat = []; saveChat(); route() } return;
+    case 'delrem': if (confirm('Να διαγραφεί η υπενθύμιση;')) return mutate(db.from('reminders').delete().eq('id', id), 'Διαγράφηκε'); return;
     case 'calprev': calMonth.setMonth(calMonth.getMonth() - 1); return route();
     case 'calnext': calMonth.setMonth(calMonth.getMonth() + 1); return route();
     case 'caltoday': calMonth = new Date(); calMonth.setDate(1); return route();
