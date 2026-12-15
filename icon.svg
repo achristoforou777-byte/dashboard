@@ -1,9 +1,1 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs><clipPath id="head"><circle cx="256" cy="268" r="150"/></clipPath></defs>
-  <rect width="512" height="512" rx="114" fill="#0a0a0a"/>
-  <circle cx="256" cy="268" r="150" fill="#ffffff"/>
-  <path clip-path="url(#head)" d="M90 90 H422 V196 C360 168 300 214 256 186 C212 214 152 168 90 196 Z" fill="#2d5a43"/>
-  <circle cx="208" cy="274" r="16" fill="#0a0a0a"/>
-  <circle cx="304" cy="274" r="16" fill="#0a0a0a"/>
-  <path d="M214 330 Q256 360 298 330" fill="none" stroke="#2d5a43" stroke-width="15" stroke-linecap="round"/>
-</svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="114" fill="#0a0a0a"/><path d="M84 380 L214 170 L276 268 L322 206 L428 380 Z" fill="#ffffff"/><path d="M214 170 L248 225 L228 214 L212 236 L194 206 Z" fill="#2d5a43"/></svg>
